@@ -21,6 +21,9 @@ class ScoreboardUI:
         self.gameOngoing = loader.load(str(self.ui_dir / "scoreboard_ui.ui"))
         self.startScreen = loader.load(str(self.ui_dir / "start.ui"))
         self.timer = QTimer()
+        self.battleNum = None
+        self.gameRule = None
+        self.startScreen.confirmRules.clicked.connect(self.submit) 
         
         self.timer.timeout.connect(self.display_video_stream)
         self.cap = cv2.VideoCapture(1) # Open default camera
@@ -62,10 +65,19 @@ class ScoreboardUI:
     ''' START SCREEN '''
 
     def gameUIStart(self):
-        ss 
+        gui.show()
 
-    def returnInfo(self):
-        return self.startScreen.boWhat.toPlainText(), self.startScreen.comboBox.currentText()
+    def getRounds(self):
+        return self.battleNum
+
+    def getRule(self):
+        return self.gameRule
+
+    def submit(self):
+        self.battleNum = self.startScreen.boWhat.toPlainText()
+        self.gameRule = self.startScreen.comboBox.currentText()
+        print(self.battleNum + ' ' + self.gameRule)
+        self.startScreen.close()
 
 if __name__ == "__main__":
     app = QApplication([])
