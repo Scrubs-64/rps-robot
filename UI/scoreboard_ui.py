@@ -18,34 +18,33 @@ class ScoreboardUI:
     def __init__(self):
         self.ui_dir = Path(__file__).resolve().parent
         loader = QUiLoader()
-        self.window = loader.load(str(self.ui_dir / "scoreboard_ui.ui"))
+        self.gameOngoing = loader.load(str(self.ui_dir / "scoreboard_ui.ui"))
+        self.startScreen = loader.load(str(self.ui_dir / "start.ui"))
         self.timer = QTimer()
         
         self.timer.timeout.connect(self.display_video_stream)
         self.cap = cv2.VideoCapture(1) # Open default camera
         self.timer.start(30)
 
-        self.window.rock.setPixmap(QPixmap(str(self.ui_dir / "rock.jpg")))
-        self.window.paper.setPixmap(QPixmap(str(self.ui_dir / "paper.png")))
-        self.window.scissor.setPixmap(QPixmap(str(self.ui_dir / "scissor.jpg")))
         self.rule = ['BO10 Regular\nR.P.S.', 'BO3 Regular\nR.P.S.'] 
         # ^^ just a place holder, we can put in any other rules we come up with --Faye
 
 
     def show(self):
-        self.window.show()
+        self.startScreen.show()
 
+    ''' MAIN GAME SCREEN '''
     def setPlayerScore(self, score):
-        self.window.playerScore.setText(str(score))
+        self.gameOngoing.playerScore.setText(str(score))
 
     def setCompScore(self, score):
-            self.window.computerScore.setText(str(score))
+            self.gameOngoing.computerScore.setText(str(score))
 
     def setGameRule(self, mode):
-         self.window.comgameRuleputerScore.setText(self.rule[mode])
+         self.gameOngoing.comgameRuleputerScore.setText(self.rule[mode])
 
     def setGameRule(self, text):
-            self.window.gameText.setText(text)
+            self.gameOngoing.gameText.setText(text)
 
     def display_video_stream(self):
         ret, frame = self.cap.read() # Get status and frame
@@ -58,9 +57,15 @@ class ScoreboardUI:
         image = QImage(frame, frame.shape[1], frame.shape[0], 
                         frame.strides[0], QImage.Format_RGB888)
         
-        self.window.cameraFeed.setPixmap(QPixmap.fromImage(image))
-         
+        self.gameOngoing.cameraFeed.setPixmap(QPixmap.fromImage(image))
 
+    ''' START SCREEN '''
+
+    def gameUIStart(self):
+        ss 
+
+    def returnInfo(self):
+        return self.startScreen.boWhat.toPlainText(), self.startScreen.comboBox.currentText()
 
 if __name__ == "__main__":
     app = QApplication([])
