@@ -119,7 +119,7 @@ class GestureRecognition:
                             print('human win')
                             machine_play = gest_list[random.randint(0, 2)] 
         
-    def stream_webcam(self, recognizer: mp.tasks.vision.GestureRecognizer, camera_index: int = 1):
+    def stream_webcam(self, recognizer: mp.tasks.vision.GestureRecognizer, camera_index: int = 0):
         cap = cv2.VideoCapture(camera_index)
         self.start = time.monotonic()
         last_timestamp_ms = -1
@@ -141,7 +141,7 @@ class GestureRecognition:
                         if cv2.waitKey(1) & 0xFF == ord("q"):
                             break
                 finally:
-                    print('locked gesture: ' + self.locked_gesture)
+                    print(f'locked gesture: {self.locked_gesture}')
                     cap.release()
                     cv2.destroyAllWindows()
 
@@ -167,6 +167,8 @@ class GestureRecognition:
 
     def read_gesture(self):
         self.mode = 'lock_in'
+        self.locked_gesture = None      # forget last round's gesture
+        self.current_gesture = None
         with GestureRecognizer.create_from_options(self.options) as recognizer:
             self.stream_webcam(recognizer)
 

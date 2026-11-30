@@ -10,10 +10,10 @@ ALLOWED = {
     S.IDLE:      {S.READY},
     S.READY:     {S.COMMIT, S.IDLE},
     S.COMMIT:    {S.COUNTDOWN},
-    S.COUNTDOWN: {S.CAPTURE},
+    S.COUNTDOWN: {S.CAPTURE, S.RETRY, S.READY},  # RETRY/READY = player never finished pumping
     S.CAPTURE:   {S.REVEAL, S.RETRY, S.READY},   # READY = round voided
     S.RETRY:     {S.COUNTDOWN},
-    S.REVEAL:    {S.RESULT},
+    S.REVEAL:    {S.RESULT, S.READY},            # READY = arm already showed, throw unreadable
     S.RESULT:    {S.READY, S.GAME_OVER},
     S.GAME_OVER: {S.IDLE},
     S.ERROR:     {S.IDLE},
@@ -105,7 +105,51 @@ class GameEngine:
         self._committed_move = self.picker.choose_move(self.history)
         commit_time = time.time()
 
-        #2-3. COUNTDOWN + CAPTURE, with retries if no gesture is found
+        if hasattr(self.vision, "wait_for_pumps"):
+            self._mirrored_round(commit_time)
+        else:
+            self._timed_round(commit_time)
+
+    def _mirrored_round(self, commit_time):
+        """The arm copies the player's pumps live and throws on the same beat.
+
+        The camera keeps running in its own thread the whole time, so the arm
+        moving never makes it miss a frame.
+        """
+        for attempt in range(config.MAX_RETRIES + 1):
+            if attempt > 0:
+                self._set_state(S.RETRY)
+            self._set_state(S.COUNTDOWN)
+            self.arm.pump_up()                              # start from the top, like the player
+            throw_time = self.vision.wait_for_pumps(
+                config.COUNTDOWN_PUMPS,
+                on_down=lambda n: self.arm.pump_down(),
+                on_up=lambda n: self.arm.pump_up(),
+                timeout=config.PUMP_TIMEOUT_S,
+            )
+            if throw_time is None:                          # player stopped pumping; nothing shown yet
+                print("Pump with your hand to start the countdown...")
+                continue                                    # next attempt goes COUNTDOWN -> RETRY
+
+            #3rd pump down: player throws now, so does the arm
+            self._set_state(S.CAPTURE)
+            capture_time = time.time()
+            self._set_state(S.REVEAL)
+            self.arm.show(self._committed_move)
+            player_move = self.vision.gesture_after(throw_time, config.CAPTURE_WINDOW_S)
+            latency = time.monotonic() - throw_time
+
+            if player_move is None:
+                # The arm's move is already visible, so it can't be replayed: void the round
+                self._void_round("Couldn't read your hand, round cancelled")
+                return
+            self._finish_round(player_move, commit_time, capture_time, latency)
+            return
+
+        self._void_round("No countdown detected, round cancelled")
+
+    def _timed_round(self, commit_time):
+        """Old flow: the arm pumps on a timer, then the camera / keyboard is read."""
         player_move = None
         for attempt in range(config.MAX_RETRIES + 1):
             if attempt > 0:
@@ -119,18 +163,24 @@ class GameEngine:
             if player_move is not None:
                 break
 
-        if player_move is None:        #round voided, nothing is scored
-            self._committed_move = None
-            self.round_number -= 1
-            self.error = "No gesture detected, round cancelled"
-            self.arm.ready()
-            self._set_state(S.READY)
+        if player_move is None:
+            self._void_round("No gesture detected, round cancelled")
             return
 
-        #4. REVEAL
         self._set_state(S.REVEAL)
         self.arm.show(self._committed_move)
         latency = time.time() - countdown_end
+        self._finish_round(player_move, commit_time, capture_time, latency)
+
+    def _void_round(self, message):
+        """Nothing is scored; the next round gets a fresh commit."""
+        self._committed_move = None
+        self.round_number -= 1
+        self.error = message
+        self.arm.ready()
+        self._set_state(S.READY)
+
+    def _finish_round(self, player_move, commit_time, capture_time, latency):
         self.last_arm_move = self._committed_move   # now it may be shown
 
         #5. RESULT
@@ -152,4 +202,3 @@ class GameEngine:
         else:
             self.arm.ready()
             self._set_state(S.READY)
-

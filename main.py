@@ -1,22 +1,16 @@
 """Entry point: connects the arm, the camera, the game engine and the scoreboard, then plays.
 
 Run it from the project root (venv active):
-from game_engine.engine import GameEngine
-from gesture_recognition import GestureRecognition
-from game_engine import scoreboard
-from UI.scoreboard_ui import ScoreboardUI
-import concurrent.futures.thread
-
-vision = GestureRecognition()
-#engine = GameEngine()
-print(vision.read_gesture())
 
     python main.py --mock                       # fake arm, you type your move
+    python main.py --mock-arm                   # real camera, fake arm: test the pump tracking
     python main.py                              # real arm and real camera
     python main.py --mode adaptive --rounds 5   # harder opponent, first to 5 wins
 
-main.py is the ONLY place that knows which arm and which camera are used. The game
-engine just calls arm.ready()/pump()/show()/stop() and vision.read_gesture().
+With the real camera the arm follows your hand: pump three times, the arm goes
+down and up with you, and on the third pump you both throw at the same moment.
+
+main.py is the ONLY place that knows which arm and which camera are used.
 """
 import argparse
 
@@ -31,18 +25,24 @@ RESULT_TEXT = {
 }
 
 
-def build_devices(mock):
+def build_devices(mock, mock_arm=False):
     """Return (arm, vision). Imports are inside the function so that a missing
     camera or arm library only matters when that mode is actually used."""
+    from arm_controller import MockArm
     if mock:
-        from arm_controller import MockArm
         from vision import KeyboardVision
         return MockArm(), KeyboardVision()
 
-    from arm_controller.roarm_controller import RoArmController
-    from vision.gesture_recognition import GestureRecognition
-    arm = RoArmController(config.ARM_HOST, config.ARM_USE_SERIAL, config.SERIAL_PORT)
-    vision = VisionModule(config.CAMERA_INDEX)
+    from vision.hand_tracker import HandTracker
+    vision = HandTracker()                     # camera starts now and keeps running
+    if mock_arm:
+        return MockArm(), vision
+    try:
+        from arm_controller.roarm_controller import RoArmController
+        arm = RoArmController(config.ARM_HOST, config.ARM_USE_SERIAL, config.SERIAL_PORT)
+    except Exception:
+        vision.close()                         # don't leave the camera open
+        raise
     return arm, vision
 
 
@@ -55,6 +55,8 @@ def play_match(engine, board):
     status = engine.get_status()
     while status["state"] == "READY":
         print(f"--- Round {rounds_played + 1} ---")
+        if hasattr(engine.vision, "wait_for_pumps"):
+            print("Pump your fist 3 times, throw on the third.")
         engine.play_round()
         status = engine.get_status()
 
@@ -80,6 +82,8 @@ def main():
     parser = argparse.ArgumentParser(description="Rock Paper Scissors robot arm")
     parser.add_argument("--mock", action="store_true",
                         help="use a fake arm and keyboard input instead of the real hardware")
+    parser.add_argument("--mock-arm", action="store_true",
+                        help="use the real camera but a fake arm (test the hand tracking)")
     parser.add_argument("--mode", default=config.DEFAULT_MODE,
                         choices=["random", "frequency", "adaptive"],
                         help="how the arm picks its moves")
@@ -88,7 +92,7 @@ def main():
     args = parser.parse_args()
 
     try:
-        arm, vision = build_devices(args.mock)
+        arm, vision = build_devices(args.mock, args.mock_arm)
     except Exception as exc:                       # missing library, port busy, stub not written...
         print(f"Could not start the devices: {type(exc).__name__}: {exc}")
         print("Tip: run with --mock to play without the arm and camera.")
