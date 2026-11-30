@@ -44,6 +44,9 @@ class ScoreboardUI:
     def setGameRule(self, mode):
          self.window.comgameRuleputerScore.setText(self.rule[mode])
 
+    def setGameRule(self, text):
+            self.window.gameText.setText(text)
+
     def display_video_stream(self):
         ret, frame = self.cap.read() # Get status and frame
         if ret:
