@@ -10,7 +10,7 @@ ARM_USE_SERIAL = True     # True for USB-C
 SERIAL_PORT = "COM3"      # arm's port
 
 # Camera
-CAMERA_INDEX = 1          # 0 = first webcam; run python vision/hand_tracker.py to test
+CAMERA_INDEX = 0        # 0 = first webcam; run python vision/hand_tracker.py to test
 CAMERA_FLIP = None        # None = camera looks at the hand from the side (needed for pumping);
                           # 0 = flip upside-down (camera lying on the table facing up)
 SHOW_PREVIEW = True       # show the camera window with the detected move and pump phase

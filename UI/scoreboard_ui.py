@@ -34,7 +34,7 @@ class ScoreboardUI:
 
 
     def show(self):
-        self.startScreen.show()
+        self.gameOngoing.show()
 
     ''' MAIN GAME SCREEN '''
     def setPlayerScore(self, score):
