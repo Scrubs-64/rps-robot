@@ -13,7 +13,6 @@ down and up with you, and on the third pump you both throw at the same moment.
 main.py is the ONLY place that knows which arm and which camera are used.
 """
 import argparse
-
 import config
 from game_engine import GameEngine, Scoreboard
 from game_engine.pickers import make_picker
