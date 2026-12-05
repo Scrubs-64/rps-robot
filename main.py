@@ -16,7 +16,8 @@ import argparse
 import config
 from game_engine import GameEngine, Scoreboard
 from game_engine.pickers import make_picker
-from UI import StartScreen, GameUI
+from UI.scoreboard_ui import StartScreen, GameUI
+from PySide6.QtWidgets import QApplication
 
 RESULT_TEXT = {
     "player": "You win this round!",
@@ -98,22 +99,26 @@ def main():
         print("Tip: run with --mock to play without the arm and camera.")
         return
 
-    board = Scoreboard(args.rounds)
-    engine = GameEngine(arm=arm, vision=vision, picker=make_picker(args.mode), scoreboard=board)
-    UIStart = StartScreen()
+    def start_match(rounds_to_win):
+        board = Scoreboard(rounds_to_win)
+        engine = GameEngine(arm=arm, vision=vision,picker=make_picker(args.mode), scoreboard=board)
+        print(f"Confirmed: first to {rounds_to_win} wins")
+        play_match(engine, board)
+
     try:
-        while True:
-            if not play_match(engine, board):
-                break
-            if input("\nPlay again? (y/n): ").strip().lower() != "y":
-                break
-    except KeyboardInterrupt:                      
+        app = QApplication([])
+        start_screen = StartScreen()
+        start_screen.settings_confirmed.connect(start_match)
+        start_screen.show()
+        app.exec()
+    except KeyboardInterrupt:
         print("\nInterrupted.")
     finally:
-        for device in (vision, arm):               # release the camera and the serial port
+        for device in (vision, arm):
             close = getattr(device, "close", None)
             if close:
                 close()
+
     print("Bye!")
 
 

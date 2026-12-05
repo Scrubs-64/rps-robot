@@ -61,26 +61,23 @@ class GameUI:
         
         self.gameOngoing.cameraFeed.setPixmap(QPixmap.fromImage(image))
 
-class StartScreen:
+class StartScreen(QObject):
+    settings_confirmed = Signal(int)
 
     def __init__(self):
+        super().__init__()
         self.ui_dir = Path(__file__).resolve().parent
         loader = QUiLoader()
         self.startScreen = loader.load(str(self.ui_dir / "start.ui"))
-        self.timer = QTimer()
-        self.battleNum = None
+        self.rounds_to_win = None
         self.gameRule = None
         self.startScreen.confirmRules.clicked.connect(self.submit) 
-        
-        self.timer.timeout.connect(self.display_video_stream)
-        self.cap = cv2.VideoCapture(1) # Open default camera
-        self.timer.start(30)
 
         self.rule = ['BO10 Regular\nR.P.S.', 'BO3 Regular\nR.P.S.'] 
         # ^^ just a place holder, we can put in any other rules we come up with --Faye
 
     def show(self):
-        self.gameOngoing.show()
+        self.startScreen.show()
 
     ''' START SCREEN '''
 
@@ -94,9 +91,19 @@ class StartScreen:
         return self.gameRule
 
     def submit(self):
-        self.battleNum = self.startScreen.boWhat.toPlainText()
-        self.gameRule = self.startScreen.comboBox.currentText()
-        print(self.battleNum + ' ' + self.gameRule)
+        try:
+            rounds_to_win = int(self.startScreen.boWhat.toPlainText().strip())
+            if rounds_to_win < 1:
+                raise ValueError
+        except ValueError:
+            QMessageBox.warning(
+                self.startScreen, "Invalid rounds", "Enter a positive whole number."
+            )
+            return
+
+        self.rounds_to_win = rounds_to_win
+        self.rounds_to_win = self.startScreen.comboBox.currentText()
+        self.settings_confirmed.emit(rounds_to_win)
         self.startScreen.close()
     
 
