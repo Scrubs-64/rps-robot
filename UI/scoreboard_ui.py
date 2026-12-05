@@ -13,13 +13,12 @@ from PySide6.QtWidgets import QFileDialog, QMainWindow, QMessageBox
 import cv2
 import numpy as np # cv2 mat is wrapped by numpy
 
-class ScoreboardUI:
+class GameUI:
 
     def __init__(self):
         self.ui_dir = Path(__file__).resolve().parent
         loader = QUiLoader()
         self.gameOngoing = loader.load(str(self.ui_dir / "scoreboard_ui.ui"))
-        self.startScreen = loader.load(str(self.ui_dir / "start.ui"))
         self.timer = QTimer()
         self.battleNum = None
         self.gameRule = None
@@ -62,6 +61,27 @@ class ScoreboardUI:
         
         self.gameOngoing.cameraFeed.setPixmap(QPixmap.fromImage(image))
 
+class StartScreen:
+
+    def __init__(self):
+        self.ui_dir = Path(__file__).resolve().parent
+        loader = QUiLoader()
+        self.startScreen = loader.load(str(self.ui_dir / "start.ui"))
+        self.timer = QTimer()
+        self.battleNum = None
+        self.gameRule = None
+        self.startScreen.confirmRules.clicked.connect(self.submit) 
+        
+        self.timer.timeout.connect(self.display_video_stream)
+        self.cap = cv2.VideoCapture(1) # Open default camera
+        self.timer.start(30)
+
+        self.rule = ['BO10 Regular\nR.P.S.', 'BO3 Regular\nR.P.S.'] 
+        # ^^ just a place holder, we can put in any other rules we come up with --Faye
+
+    def show(self):
+        self.gameOngoing.show()
+
     ''' START SCREEN '''
 
     def gameUIStart(self):
@@ -78,6 +98,7 @@ class ScoreboardUI:
         self.gameRule = self.startScreen.comboBox.currentText()
         print(self.battleNum + ' ' + self.gameRule)
         self.startScreen.close()
+    
 
 if __name__ == "__main__":
     app = QApplication([])

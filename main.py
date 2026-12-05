@@ -16,6 +16,7 @@ import argparse
 import config
 from game_engine import GameEngine, Scoreboard
 from game_engine.pickers import make_picker
+from UI import StartScreen, GameUI
 
 RESULT_TEXT = {
     "player": "You win this round!",
@@ -99,7 +100,7 @@ def main():
 
     board = Scoreboard(args.rounds)
     engine = GameEngine(arm=arm, vision=vision, picker=make_picker(args.mode), scoreboard=board)
-
+    UIStart = StartScreen()
     try:
         while True:
             if not play_match(engine, board):
