@@ -55,6 +55,8 @@ def play_match(engine, board):
     rounds_played = 0
     status = engine.get_status()
     while status["state"] == "READY":
+        if QThread.currentThread().isInterruptionRequested():
+            return False
         print(f"--- Round {rounds_played + 1} ---")
         if hasattr(engine.vision, "wait_for_pumps"):
             print("Pump your fist 3 times, throw on the third.")
@@ -78,7 +80,17 @@ def play_match(engine, board):
     print("You won the match!" if board.match_winner() == "player" else "The arm won the match.")
     return True
 
+from PySide6.QtCore import QThread
 
+class MatchWorker(QThread):
+    def __init__(self, engine, board):
+        super().__init__()
+        self.engine = engine
+        self.board = board
+
+    def run(self):
+        play_match(self.engine, self.board)
+    
 def main():
     parser = argparse.ArgumentParser(description="Rock Paper Scissors robot arm")
     parser.add_argument("--mock", action="store_true",
@@ -99,11 +111,23 @@ def main():
         print("Tip: run with --mock to play without the arm and camera.")
         return
 
+    match_worker = None
+
     def start_match(rounds_to_win):
+        nonlocal match_worker
+
+        if match_worker is not None and match_worker.isRunning():
+            return
+
         board = Scoreboard(rounds_to_win)
-        engine = GameEngine(arm=arm, vision=vision,picker=make_picker(args.mode), scoreboard=board)
-        print(f"Confirmed: first to {rounds_to_win} wins")
-        play_match(engine, board)
+        engine = GameEngine(
+            arm=arm,
+            vision=vision,
+            picker=make_picker(args.mode),
+            scoreboard=board,
+        )
+        match_worker = MatchWorker(engine, board)
+        match_worker.start()
 
     try:
         app = QApplication([])
@@ -114,6 +138,9 @@ def main():
     except KeyboardInterrupt:
         print("\nInterrupted.")
     finally:
+        if match_worker is not None:
+            match_worker.requestInterruption()
+            match_worker.wait()
         for device in (vision, arm):
             close = getattr(device, "close", None)
             if close:

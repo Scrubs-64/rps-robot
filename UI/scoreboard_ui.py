@@ -104,7 +104,7 @@ class StartScreen(QObject):
         self.rounds_to_win = rounds_to_win
         self.rounds_to_win = self.startScreen.comboBox.currentText()
         self.settings_confirmed.emit(rounds_to_win)
-        self.startScreen.close()
+        #self.startScreen.close()
     
 
 if __name__ == "__main__":
