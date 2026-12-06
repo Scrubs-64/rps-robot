@@ -47,49 +47,51 @@ def build_devices(mock, mock_arm=False):
     return arm, vision
 
 
-def play_match(engine, board):
+def play_match(engine, board, report=print):
     """Play rounds until someone wins the match. Returns False if the engine hit an error."""
     engine.start_game()
-    print(f"\nFirst to {board.rounds_to_win} wins.\n")
+    report(f"\nFirst to {board.rounds_to_win} wins.\n")
 
     rounds_played = 0
     status = engine.get_status()
     while status["state"] == "READY":
         if QThread.currentThread().isInterruptionRequested():
             return False
-        print(f"--- Round {rounds_played + 1} ---")
+        report(f"--- Round {rounds_played + 1} ---")
         if hasattr(engine.vision, "wait_for_pumps"):
-            print("Pump your fist 3 times, throw on the third.")
+            report("Pump your fist 3 times, throw on the third.")
         engine.play_round()
         status = engine.get_status()
 
         if status["state"] == "ERROR":
-            print(f"Stopped because of an error: {status['error']}")
+            report(f"Stopped because of an error: {status['error']}")
             return False
 
         if status["last_result"] is None:          #round cancelled, nothing was scored
-            print(status["error"], "\n")
+            report(status["error"], "\n")
             continue
 
         rounds_played += 1
-        print(f"You: {status['last_player_move']}   Arm: {status['last_arm_move']}")
-        print(RESULT_TEXT[status["last_result"]])
-        print(f"Score: You {status['player_score']} - Arm {status['arm_score']} "
+        report(f"You: {status['last_player_move']}   Arm: {status['last_arm_move']}")
+        report(RESULT_TEXT[status["last_result"]])
+        report(f"Score: You {status['player_score']} - Arm {status['arm_score']} "
               f"(draws: {status['draws']})\n")
 
-    print("You won the match!" if board.match_winner() == "player" else "The arm won the match.")
+    report("You won the match!" if board.match_winner() == "player" else "The arm won the match.")
     return True
 
-from PySide6.QtCore import QThread
+from PySide6.QtCore import QThread, Signal
 
 class MatchWorker(QThread):
+    progress = Signal(str)
+
     def __init__(self, engine, board):
         super().__init__()
         self.engine = engine
         self.board = board
 
     def run(self):
-        play_match(self.engine, self.board)
+        play_match(self.engine, self.board, self.progress.emit)
     
 def main():
     parser = argparse.ArgumentParser(description="Rock Paper Scissors robot arm")
@@ -127,11 +129,12 @@ def main():
             scoreboard=board,
         )
         match_worker = MatchWorker(engine, board)
+        match_worker.progress.connect(start_screen.game_ui.set_game_text)
         match_worker.start()
 
     try:
         app = QApplication([])
-        start_screen = StartScreen()
+        start_screen = StartScreen(vision)
         start_screen.settings_confirmed.connect(start_match)
         start_screen.show()
         app.exec()

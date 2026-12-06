@@ -9,33 +9,37 @@ from PySide6 import QtGui, QtCore
 from PySide6.QtCore import * 
 from PySide6.QtGui import *
 from PySide6.QtWidgets import QFileDialog, QMainWindow, QMessageBox
+from vision import hand_tracker
 
 import cv2
 import numpy as np # cv2 mat is wrapped by numpy
 
-class GameUI:
+class GameUI(QObject):
 
-    def __init__(self):
+    def __init__(self, rounds, rule, vision):
+        super().__init__()
+        self.vision = vision
         self.ui_dir = Path(__file__).resolve().parent
         loader = QUiLoader()
         self.gameOngoing = loader.load(str(self.ui_dir / "scoreboard_ui.ui"))
         self.timer = QTimer()
-        self.battleNum = None
-        self.gameRule = None
-        self.startScreen.confirmRules.clicked.connect(self.submit) 
+        self.rounds_to_win = rounds
+        self.gameRule = rule 
         
         self.timer.timeout.connect(self.display_video_stream)
-        self.cap = cv2.VideoCapture(1) # Open default camera
+        self.cap = cv2.VideoCapture(0) # Open default camera
         self.timer.start(30)
 
         self.rule = ['BO10 Regular\nR.P.S.', 'BO3 Regular\nR.P.S.'] 
         # ^^ just a place holder, we can put in any other rules we come up with --Faye
 
+    @Slot(str)
+    def set_game_text(self, text):
+        self.gameOngoing.gameText.setText(text)
 
     def show(self):
         self.gameOngoing.show()
 
-    ''' MAIN GAME SCREEN '''
     def setPlayerScore(self, score):
         self.gameOngoing.playerScore.setText(str(score))
 
@@ -45,13 +49,11 @@ class GameUI:
     def setGameRule(self, mode):
          self.gameOngoing.comgameRuleputerScore.setText(self.rule[mode])
 
-    def setGameRule(self, text):
-            self.gameOngoing.gameText.setText(text)
-
     def display_video_stream(self):
-        ret, frame = self.cap.read() # Get status and frame
-        if ret:
-            self.display(frame) 
+        frame = self.vision.latest_frame()
+        frame = cv2.resize(frame, (300, 200))
+        if frame is not None:
+            self.display(frame)
 
     def display(self, frame):
         frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
@@ -64,8 +66,9 @@ class GameUI:
 class StartScreen(QObject):
     settings_confirmed = Signal(int)
 
-    def __init__(self):
+    def __init__(self, vision):
         super().__init__()
+        self.vision = vision
         self.ui_dir = Path(__file__).resolve().parent
         loader = QUiLoader()
         self.startScreen = loader.load(str(self.ui_dir / "start.ui"))
@@ -78,8 +81,6 @@ class StartScreen(QObject):
 
     def show(self):
         self.startScreen.show()
-
-    ''' START SCREEN '''
 
     def gameUIStart(self):
         gui.show()
@@ -102,15 +103,17 @@ class StartScreen(QObject):
             return
 
         self.rounds_to_win = rounds_to_win
-        self.rounds_to_win = self.startScreen.comboBox.currentText()
+        self.gameRule = self.startScreen.comboBox.currentText()
         self.settings_confirmed.emit(rounds_to_win)
-        #self.startScreen.close()
+        self.game_ui = GameUI(self.rounds_to_win, self.gameRule, self.vision)
+        self.game_ui.show()
+        self.startScreen.close()
     
 
 if __name__ == "__main__":
     app = QApplication([])
 
-    gui = ScoreboardUI()
+    gui = StartScreen()
     gui.show()
 
     app.exec()
