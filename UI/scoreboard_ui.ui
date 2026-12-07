@@ -137,7 +137,7 @@
      <string>Camera</string>
     </property>
    </widget>
-   <widget class="QLabel" name="label">
+   <widget class="QLabel" name="gameText">
     <property name="geometry">
      <rect>
       <x>470</x>

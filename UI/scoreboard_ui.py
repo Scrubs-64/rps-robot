@@ -27,7 +27,6 @@ class GameUI(QObject):
         self.gameRule = rule 
         
         self.timer.timeout.connect(self.display_video_stream)
-        self.cap = cv2.VideoCapture(0) # Open default camera
         self.timer.start(30)
 
         self.rule = ['BO10 Regular\nR.P.S.', 'BO3 Regular\nR.P.S.'] 
@@ -50,17 +49,21 @@ class GameUI(QObject):
          self.gameOngoing.comgameRuleputerScore.setText(self.rule[mode])
 
     def display_video_stream(self):
-        frame = self.vision.latest_frame()
-        frame = cv2.resize(frame, (300, 200))
+        latest_frame = getattr(self.vision, "latest_frame", None)
+        if latest_frame is None:
+            return
+
+        frame = latest_frame()
         if frame is not None:
-            self.display(frame)
+            self.display(cv2.resize(frame, (300, 200)))
 
     def display(self, frame):
         frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-        frame = cv2.flip(frame, 1)
-        image = QImage(frame, frame.shape[1], frame.shape[0], 
-                        frame.strides[0], QImage.Format_RGB888)
-        
+        #frame = cv2.flip(frame, 1)
+        image = QImage(
+            frame, frame.shape[1], frame.shape[0],
+            frame.strides[0], QImage.Format_RGB888,
+        )
         self.gameOngoing.cameraFeed.setPixmap(QPixmap.fromImage(image))
 
 class StartScreen(QObject):
@@ -104,8 +107,8 @@ class StartScreen(QObject):
 
         self.rounds_to_win = rounds_to_win
         self.gameRule = self.startScreen.comboBox.currentText()
-        self.settings_confirmed.emit(rounds_to_win)
         self.game_ui = GameUI(self.rounds_to_win, self.gameRule, self.vision)
+        self.settings_confirmed.emit(rounds_to_win)
         self.game_ui.show()
         self.startScreen.close()
     

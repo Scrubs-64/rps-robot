@@ -35,7 +35,7 @@ def build_devices(mock, mock_arm=False):
         return MockArm(), KeyboardVision()
 
     from vision.hand_tracker import HandTracker
-    vision = HandTracker()                     # camera starts now and keeps running
+    vision = HandTracker(show_preview=True, show_window=False)# camera starts now and keeps running
     if mock_arm:
         return MockArm(), vision
     try:
@@ -49,8 +49,9 @@ def build_devices(mock, mock_arm=False):
 
 def play_match(engine, board, report=print):
     """Play rounds until someone wins the match. Returns False if the engine hit an error."""
+    report("Getting the arm ready...")
     engine.start_game()
-    report(f"\nFirst to {board.rounds_to_win} wins.\n")
+    report(f"First to {board.rounds_to_win} wins.")
 
     rounds_played = 0
     status = engine.get_status()
@@ -68,14 +69,17 @@ def play_match(engine, board, report=print):
             return False
 
         if status["last_result"] is None:          #round cancelled, nothing was scored
-            report(status["error"], "\n")
+            report(status["error"] or "Round cancelled.")
             continue
 
         rounds_played += 1
-        report(f"You: {status['last_player_move']}   Arm: {status['last_arm_move']}")
-        report(RESULT_TEXT[status["last_result"]])
-        report(f"Score: You {status['player_score']} - Arm {status['arm_score']} "
-              f"(draws: {status['draws']})\n")
+        report(
+            f"You: {status['last_player_move']}   Arm: {status['last_arm_move']}\n"
+            f"{RESULT_TEXT[status['last_result']]}\n"
+            f"Score: You {status['player_score']} - Arm {status['arm_score']} "
+            f"(draws: {status['draws']})"
+        )
+        QThread.msleep(1500)
 
     report("You won the match!" if board.match_winner() == "player" else "The arm won the match.")
     return True
