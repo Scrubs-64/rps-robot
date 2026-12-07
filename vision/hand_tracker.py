@@ -114,7 +114,7 @@ def find_cameras(max_index=5):
 class HandTracker:
     """Owns the camera and the MediaPipe model; runs until close() is called."""
 
-    def __init__(self, camera_index=None, flip=None, show_preview=None, pump_delta=None):
+    def __init__(self, camera_index=None, flip=None, show_preview=None, pump_delta=None, show_window=True):
         import cv2                       # imported here so tests and --mock run without them
         import mediapipe as mp
         self._cv2, self._mp = cv2, mp
@@ -122,6 +122,7 @@ class HandTracker:
         self.camera_index = config.CAMERA_INDEX if camera_index is None else camera_index
         self.flip = config.CAMERA_FLIP if flip is None else flip
         self.show_preview = config.SHOW_PREVIEW if show_preview is None else show_preview
+        self.show_window = show_window
 
         self._cap = cv2.VideoCapture(self.camera_index)
         if not self._cap.isOpened() or not self._cap.read()[0]:
@@ -196,8 +197,9 @@ class HandTracker:
             cv2.line(frame, (0, int(wrist_y * h)), (w, int(wrist_y * h)), (0, 200, 255), 1)
         cv2.putText(frame, f"{move or '-'}  [{self._detector.phase}]", (10, 30),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.9, (0, 255, 0), 2)
-        cv2.imshow("Hand tracker", frame)
-        cv2.waitKey(1)
+        if self.show_window:
+            cv2.imshow("Hand tracker", frame)
+            cv2.waitKey(1)
 
     # ---------- used by the game engine ----------
 
