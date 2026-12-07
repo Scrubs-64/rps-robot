@@ -47,7 +47,7 @@ def build_devices(mock, mock_arm=False):
     return arm, vision
 
 
-def play_match(engine, board, report=print):
+def play_match(engine, board, report=print, report_score=None):
     """Play rounds until someone wins the match. Returns False if the engine hit an error."""
     report("Getting the arm ready...")
     engine.start_game()
@@ -73,6 +73,9 @@ def play_match(engine, board, report=print):
             continue
 
         rounds_played += 1
+        if report_score is not None:
+            report_score(status["player_score"], status["arm_score"])
+
         report(
             f"You: {status['last_player_move']}   Arm: {status['last_arm_move']}\n"
             f"{RESULT_TEXT[status['last_result']]}\n"
@@ -88,6 +91,7 @@ from PySide6.QtCore import QThread, Signal
 
 class MatchWorker(QThread):
     progress = Signal(str)
+    score_changed = Signal(int, int)
 
     def __init__(self, engine, board):
         super().__init__()
@@ -95,8 +99,29 @@ class MatchWorker(QThread):
         self.board = board
 
     def run(self):
-        play_match(self.engine, self.board, self.progress.emit)
-    
+        play_match(self.engine, self.board, self.progress.emit, self.score_changed.emit,)
+
+    def run(self):
+        while not self.isInterruptionRequested():
+            self.score_changed.emit(0, 0)
+
+            completed = play_match(
+                self.engine,
+                self.board,
+                report=self.progress.emit,
+                report_score=self.score_changed.emit,
+            )
+            if not completed or self.isInterruptionRequested():
+                break
+
+            try:
+                answer = input("\nPlay another match? (y/n): ").strip().lower()
+            except EOFError:
+                break
+
+            if answer != "y":
+                break
+
 def main():
     parser = argparse.ArgumentParser(description="Rock Paper Scissors robot arm")
     parser.add_argument("--mock", action="store_true",
@@ -134,6 +159,7 @@ def main():
         )
         match_worker = MatchWorker(engine, board)
         match_worker.progress.connect(start_screen.game_ui.set_game_text)
+        match_worker.score_changed.connect(start_screen.game_ui.set_scores)
         match_worker.start()
 
     try:

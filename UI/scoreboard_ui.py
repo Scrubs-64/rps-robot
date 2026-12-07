@@ -45,6 +45,11 @@ class GameUI(QObject):
     def setCompScore(self, score):
             self.gameOngoing.computerScore.setText(str(score))
 
+    @Slot(int, int)
+    def set_scores(self, player_score, arm_score):
+        self.setPlayerScore(player_score)
+        self.setCompScore(arm_score)
+
     def setGameRule(self, mode):
          self.gameOngoing.comgameRuleputerScore.setText(self.rule[mode])
 
@@ -54,8 +59,11 @@ class GameUI(QObject):
             return
 
         frame = latest_frame()
+        #if frame is not None:
+        #    self.display(cv2.resize(frame, (300, 200)))
         if frame is not None:
-            self.display(cv2.resize(frame, (300, 200)))
+            height, width = frame.shape[:2]
+            print(f"Tracker output: {width} × {height}")
 
     def display(self, frame):
         frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
