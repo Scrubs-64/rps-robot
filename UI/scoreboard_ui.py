@@ -59,11 +59,8 @@ class GameUI(QObject):
             return
 
         frame = latest_frame()
-        #if frame is not None:
-        #    self.display(cv2.resize(frame, (300, 200)))
         if frame is not None:
-            height, width = frame.shape[:2]
-            print(f"Tracker output: {width} × {height}")
+            self.display(cv2.resize(frame, (300, 200)))
 
     def display(self, frame):
         frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
@@ -75,7 +72,7 @@ class GameUI(QObject):
         self.gameOngoing.cameraFeed.setPixmap(QPixmap.fromImage(image))
 
 class StartScreen(QObject):
-    settings_confirmed = Signal(int)
+    settings_confirmed = Signal(int, str)
 
     def __init__(self, vision):
         super().__init__()
@@ -114,9 +111,9 @@ class StartScreen(QObject):
             return
 
         self.rounds_to_win = rounds_to_win
-        self.gameRule = self.startScreen.comboBox.currentText()
+        self.gameRule = self.startScreen.gameRule.currentText()
         self.game_ui = GameUI(self.rounds_to_win, self.gameRule, self.vision)
-        self.settings_confirmed.emit(rounds_to_win)
+        self.settings_confirmed.emit(self.rounds_to_win, self.gameRule)
         self.game_ui.show()
         self.startScreen.close()
     

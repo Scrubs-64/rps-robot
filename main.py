@@ -144,7 +144,7 @@ def main():
 
     match_worker = None
 
-    def start_match(rounds_to_win):
+    def start_match(rounds_to_win, mode):
         nonlocal match_worker
 
         if match_worker is not None and match_worker.isRunning():
@@ -156,6 +156,7 @@ def main():
             vision=vision,
             picker=make_picker(args.mode),
             scoreboard=board,
+            mode = mode
         )
         match_worker = MatchWorker(engine, board)
         match_worker.progress.connect(start_screen.game_ui.set_game_text)

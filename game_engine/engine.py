@@ -21,12 +21,13 @@ ALLOWED = {
 
 
 class GameEngine:
-    def __init__(self, arm, vision, picker, scoreboard, logger=None):
+    def __init__(self, arm, vision, picker, mode, scoreboard, logger=None):
         self.arm = arm
         self.vision = vision
         self.picker = picker
         self.scoreboard = scoreboard
         self.logger = logger
+        self.mode = mode
 
         self.state = S.IDLE
         self.history = []             #player's moves, oldest first
