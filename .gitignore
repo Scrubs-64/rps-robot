@@ -11,3 +11,5 @@ logs/
 
 # VS Code settings
 .vscode/
+
+.obsidian/

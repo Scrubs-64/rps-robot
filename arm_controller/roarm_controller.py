@@ -1,35 +1,39 @@
 import json
 import time
 
-import requests
-
-import config  # needed for the object creation line at the bottom
-
 try:
-    import serial  # pyserial, only needed when ARM_USE_SERIAL is True
+    import serial  # pyserial, only needed when use_serial is True
 except ImportError:
     serial = None
 
 
 class RoArmController:
-    """Controls the RoArm over USB serial or Wi-Fi."""
+    """Controls the RoArm over USB serial or Wi-Fi.
 
-    PUMP_JOINT = 4        # wrist pitch joint
-    PUMP_DELTA_DEG = 15   # how far it moves away from ready pose
-    PUMPS = 3
-    SPEED = 40
+    Motion commands are fire-and-forget: they are sent and the code moves on
+    straight away instead of waiting for the arm's reply. Waiting for a reply
+    (readline with a 1 s timeout) was what made the arm lag behind the hand.
+    """
+
+    PUMP_JOINT = 4        # wrist pitch
+    ELBOW_JOINT = 3       # elbow
+    ROLL_JOINT = 5        # wrist roll
+    GRIPPER_JOINT = 6
+
+    # Pump poses: {joint: angle in degrees}
+    PUMP_UP = {PUMP_JOINT: 0, ELBOW_JOINT: 90}
+    PUMP_DOWN = {PUMP_JOINT: 30, ELBOW_JOINT: 20}
+    PUMPS = 3                 # only used by the old timed pump()
+
+    SPEED = 40                # raise these if the arm still trails behind your hand
     ACC = 10
 
-    GRIPPER_JOINT = 6
-    ROLL_JOINT = 5
     WIGGLE_DEG = 30
-    WIGGLES = 3
-    ELBOW_JOINT = 3       # elbow
 
     GRIPPER_ANGLES = {
-        "Closed_Fist": 254.8,       # gripper fully closed
-        "Open_Palm": 171.3,      # gripper fully open
-        "Victory": 232.2,   # gripper half open
+        "rock": 254.8,       # gripper fully closed
+        "paper": 171.3,      # gripper fully open
+        "scissors": 232.2,   # gripper half open
     }
 
     def __init__(self, host, use_serial, serial_port, serial_baud=115200, timeout=5):
@@ -39,31 +43,53 @@ class RoArmController:
         self.serial_baud = serial_baud
         self.timeout = timeout
         self._ser = None
+        self._http = None
 
         if self.use_serial:
             if serial is None:
-                raise ImportError(
-                    "pyserial is required for serial mode: pip install pyserial"
-                )
-            self._ser = serial.Serial(self.serial_port, self.serial_baud, timeout=1)
-            time.sleep(0.5)  # let the port settle
+                raise ImportError("pyserial is required for serial mode: pip install pyserial")
+            ser = serial.Serial()
+            ser.port = serial_port
+            ser.baudrate = serial_baud
+            ser.timeout = 1
+            ser.dtr = False       # keep DTR/RTS low so opening the port doesn't reset the board
+            ser.rts = False
+            ser.open()
+            self._ser = ser
+            time.sleep(0.5)       # let the port settle
+        else:
+            import requests
+            self._http = requests.Session()   # keep-alive: much faster than a new connection per command
 
     # ---------- transport ----------
 
-    def send(self, command):
-        """Send one JSON command to the arm and return its reply."""
+    def send(self, command, wait_reply=False):
+        """Send one JSON command. Only waits for the arm's answer if wait_reply=True."""
         if self.use_serial:
-            self._ser.write((json.dumps(command) + "\n").encode("utf-8"))
+            if not wait_reply:
+                self._ser.reset_input_buffer()          # drop feedback we are not reading
+            self._ser.write((json.dumps(command, separators=(",", ":")) + "\n").encode("utf-8"))
             self._ser.flush()
-            return self._ser.readline().decode("utf-8", errors="ignore")
+            if wait_reply:
+                return self._ser.readline().decode("utf-8", errors="ignore")
+            return None
 
         url = f"http://{self.host}/js?json={json.dumps(command)}"
-        return requests.get(url, timeout=self.timeout).text
+        return self._http.get(url, timeout=self.timeout).text
 
     def close(self):
-        """Release the serial port (no-op in Wi-Fi mode)."""
+        """Release the serial port / HTTP session."""
         if self._ser is not None and self._ser.is_open:
             self._ser.close()
+        if self._http is not None:
+            self._http.close()
+
+    def _move(self, joint, angle):
+        self.send({"T": 121, "joint": joint, "angle": angle, "spd": self.SPEED, "acc": self.ACC})
+
+    def _pose(self, pose):
+        for joint, angle in pose.items():
+            self._move(joint, angle)
 
     # ---------- motions ----------
 
@@ -77,22 +103,21 @@ class RoArmController:
             print(f"ready() failed: {e}")
             return False
 
+    def pump_down(self):
+        """One half of a pump: go down. Returns immediately, so it can follow the hand live."""
+        self._pose(self.PUMP_DOWN)
+
+    def pump_up(self):
+        """Other half of a pump: come back up. Returns immediately."""
+        self._pose(self.PUMP_UP)
+
     def pump(self):
-        """Perform the 3-pump countdown motion."""
+        """Old timed 3-pump countdown (used when there is no hand tracker)."""
         try:
             for _ in range(self.PUMPS):
-                # Both joints move down together
-                self.send({"T": 121, "joint": self.PUMP_JOINT, "angle": 30,
-                           "spd": self.SPEED, "acc": self.ACC})
-                self.send({"T": 121, "joint": self.ELBOW_JOINT, "angle": 20,
-                           "spd": self.SPEED, "acc": self.ACC})
+                self.pump_down()
                 time.sleep(0.4)
-
-                # Both joints move back up together
-                self.send({"T": 121, "joint": self.PUMP_JOINT, "angle": 0,
-                           "spd": self.SPEED, "acc": self.ACC})
-                self.send({"T": 121, "joint": self.ELBOW_JOINT, "angle": 90,
-                           "spd": self.SPEED, "acc": self.ACC})
+                self.pump_up()
                 time.sleep(0.4)
             return True
         except Exception as e:
@@ -101,34 +126,26 @@ class RoArmController:
 
     def show(self, move):
         """Move the gripper to display the chosen gesture."""
-        try:
-            angle = self.GRIPPER_ANGLES[move]
-            self.send({"T": 121, "joint": self.GRIPPER_JOINT, "angle": angle,
-                       "spd": self.SPEED, "acc": self.ACC})
-            time.sleep(0.5)
-
-            if move == "scissors":
-                self.send({"T": 121, "joint": self.ROLL_JOINT, "angle": -self.WIGGLE_DEG,
-                           "spd": self.SPEED, "acc": self.ACC})
-                time.sleep(0.3)
-
-            return True
-        except Exception as e:
-            print(f"show() failed: {e}")
-            return False
+        self._move(self.GRIPPER_JOINT, self.GRIPPER_ANGLES[move])
+        if move == "scissors":
+            time.sleep(0.3)
+            self._move(self.ROLL_JOINT, -self.WIGGLE_DEG)
+        return True
 
     def stop(self):
         return self.ready()
 
 
-# ---------- create the object exactly as specified ----------
-
-arm = RoArmController(config.ARM_HOST, config.ARM_USE_SERIAL, config.SERIAL_PORT)
-
-
 if __name__ == "__main__":
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    import config
+
+    arm = RoArmController(config.ARM_HOST, config.ARM_USE_SERIAL, config.SERIAL_PORT)
     arm.ready()
     arm.pump()
     arm.show("scissors")
+    time.sleep(1)
     arm.stop()
     arm.close()

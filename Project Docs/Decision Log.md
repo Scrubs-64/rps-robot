@@ -33,3 +33,10 @@ We have also successfully started controlling the Ro-Arm. The arm is able to per
 Game engine is being developed. 
 
 Because of our faster than expected progress, we are thinking of new directions to push our project in. As an effort to humanize the Ro-Arm, we want to implement a feature / game rule where the arm follows the player's arm movements during the countdown to committing to a move, as two people do in an actual game of rock paper scissors. Using the coordinates of the wrist on screen, it is easy to detect the "pumping" movement of the player. However, this cannot be achieved with a webcam laying on the table, so we have decided to eventually mount the webcam horizontally looking at the player's hand.
+
+Also, scripts have been written for the robot arm to play rock paper and scissor moves, using the set of movements we discussed on.
+
+We aim to complete a MVP by the end of next week.
+
+#### Nov. 30th, Week 3:
+All Components have been assembled together in this week, and we have created a program that can play rock paper scissor with us. 

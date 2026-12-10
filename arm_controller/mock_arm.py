@@ -7,6 +7,12 @@ class MockArm:
     def pump(self):
         print("[arm] pump x3")
 
+    def pump_down(self):
+        print("[arm] down")
+
+    def pump_up(self):
+        print("[arm] up")
+
     def show(self, move):
         print(f"[arm] shows {move}")
 
