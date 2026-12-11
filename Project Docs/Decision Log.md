@@ -39,4 +39,15 @@ Also, scripts have been written for the robot arm to play rock paper and scissor
 We aim to complete a MVP by the end of next week.
 
 #### Nov. 30th, Week 3:
-All Components have been assembled together in this week, and we have created a program that can play rock paper scissor with us. 
+For robot movement, we built a arm_controller API with functions ready(), pump(), and show(move).
+
+We have also implemented a function to check the positioning of the hand, using the coordinates of the wrist landmark as the point of reference. When it is in the lower half of the frame, it is considered lowered, and vice versa when it is in the higher half.
+
+All Components except the UI have been assembled together in this week, and we have created a program that can play rock paper scissor with us. However, our current implementation only opens the webcam whenever a gesture detection is needed, which results in a long wait happening in each round. Also, an issue emerged where the game starts to break after consecutive matches.
+
+### Week 4:
+Significant changes have been made to the vision class. We have implemented a new logic for determining whether the arm has been raised: our program detects how far the wrist moves from the highest/lowest point it reaches. If it deviates from the high/low by 8% of the frame's total height, it is considered raised/lowered. This makes it more adaptive to the player's height and less dependent on the setup. 
+
+The UI has also been implemented. When the script is executed, StartScreen appears, where the player can decide how many round wins constitutes a match win, as well as the game mode, which will make way for our upcoming features. After these configurations have been confirmed, the game begins with the camera feed imbedded into the UI. Updates to the game's progress is passed to the UI class and shown through a label. There is also a scoreboard to keep track of the current score.
+
+The bug with multiple matches has been fixed.
