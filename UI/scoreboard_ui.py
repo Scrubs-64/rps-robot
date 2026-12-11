@@ -83,7 +83,7 @@ class StartScreen(QObject):
         self.rounds_to_win = None
         self.gameRule = None
         self.startScreen.confirmRules.clicked.connect(self.submit) 
-
+        self.startScreen.gameText
         self.rule = ['BO10 Regular\nR.P.S.', 'BO3 Regular\nR.P.S.'] 
         # ^^ just a place holder, we can put in any other rules we come up with --Faye
 
