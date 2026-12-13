@@ -1,7 +1,7 @@
 import random
 from collections import Counter
 
-from common.moves import ALL_MOVES, counter_to
+from common.moves import get_rules, moves_in, counters_to
 from game_engine.pickers.base import MovePicker
 
 
@@ -17,10 +17,10 @@ class FrequencyPicker(MovePicker):
         self.window = window           
                                         # picker adapts if the player changes habits present only in the last moves
 
-    def choose_move(self, history):
+    def choose_move(self, history, rules):
         # Not enough data yet => play randomly
         if len(history) < self.min_history:
-            return random.choice(ALL_MOVES)
+            return random.choice(moves_in(rules))
 
         recent = history[-self.window:]
         counts = Counter(recent)                  # e.g. {"rock": 3, "paper": 1}
@@ -30,4 +30,4 @@ class FrequencyPicker(MovePicker):
         favorites = [move for move, n in counts.items() if n == top_count]
         predicted = random.choice(favorites)
 
-        return counter_to(predicted)
+        return random.choice(counters_to(predicted, rules))

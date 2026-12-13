@@ -1,5 +1,6 @@
 import time
 import config
+from common.moves import get_rules
 from game_engine.rules import decide_winner
 from game_engine.states import GameState
 
@@ -27,7 +28,8 @@ class GameEngine:
         self.picker = picker
         self.scoreboard = scoreboard
         self.logger = logger
-        self.mode = mode
+        self.mode = mode                      # "Normal" or "Advanced"
+        self.rules = get_rules(mode)          # which moves exist and who beats whom
 
         self.state = S.IDLE
         self.history = []             #player's moves, oldest first
@@ -69,6 +71,7 @@ class GameEngine:
         return {
             "state": self.state.name,
             "round": self.round_number,
+            "mode": self.mode,
             "player_score": self.scoreboard.player_score,
             "arm_score": self.scoreboard.arm_score,
             "draws": self.scoreboard.draws,
@@ -103,7 +106,7 @@ class GameEngine:
 
         #1. COMMIT:the arm decides BEFORE the camera is ever read
         self._set_state(S.COMMIT)
-        self._committed_move = self.picker.choose_move(self.history)
+        self._committed_move = self.picker.choose_move(list(self.history), self.rules)
         commit_time = time.time()
 
         if hasattr(self.vision, "wait_for_pumps"):
@@ -138,6 +141,8 @@ class GameEngine:
             self._set_state(S.REVEAL)
             self.arm.show(self._committed_move)
             player_move = self.vision.gesture_after(throw_time, config.CAPTURE_WINDOW_S)
+            if player_move not in self.rules:       # unreadable, or not a move of this mode
+                player_move = None
             latency = time.monotonic() - throw_time
 
             if player_move is None:
@@ -160,8 +165,9 @@ class GameEngine:
             countdown_end = time.time()
             self._set_state(S.CAPTURE)
             capture_time = time.time()
-            player_move = self.vision.read_gesture()
-            if player_move is not None:
+            gesture = self.vision.read_gesture()
+            if gesture in self.rules:       # None, or a move that is not part of this mode,
+                player_move = gesture       # counts as "nothing seen" and the countdown repeats
                 break
 
         if player_move is None:
@@ -186,7 +192,7 @@ class GameEngine:
 
         #5. RESULT
         self._set_state(S.RESULT)
-        result = decide_winner(player_move, self._committed_move)
+        result = decide_winner(player_move, self._committed_move, self.rules)
         self.scoreboard.record(result)
         self.history.append(player_move)
         self.last_player_move = player_move

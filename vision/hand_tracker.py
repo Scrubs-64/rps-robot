@@ -25,13 +25,15 @@ if __package__ in (None, ""):          # run directly: make the project root imp
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import config
-from common.moves import PAPER, ROCK, SCISSORS
+from common.moves import PAPER, ROCK, SCISSORS, GUN, DEVIL
 
 # MediaPipe category names -> the game's move names
 GESTURE_TO_MOVE = {
     "Closed_Fist": ROCK,
     "Open_Palm": PAPER,
     "Victory": SCISSORS,
+    "Pointing_Up": GUN,
+    "ILoveYou": DEVIL,
 }
 
 
