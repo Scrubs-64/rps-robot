@@ -22,8 +22,8 @@
      <rect>
       <x>280</x>
       <y>20</y>
-      <width>218</width>
-      <height>41</height>
+      <width>220</width>
+      <height>45</height>
      </rect>
     </property>
     <property name="text">
@@ -38,8 +38,8 @@
      <rect>
       <x>230</x>
       <y>90</y>
-      <width>91</width>
-      <height>31</height>
+      <width>41</width>
+      <height>34</height>
      </rect>
     </property>
     <property name="text">
@@ -51,8 +51,8 @@
      <rect>
       <x>360</x>
       <y>90</y>
-      <width>91</width>
-      <height>31</height>
+      <width>28</width>
+      <height>29</height>
      </rect>
     </property>
     <property name="text">
@@ -64,8 +64,8 @@
      <rect>
       <x>460</x>
       <y>90</y>
-      <width>116</width>
-      <height>31</height>
+      <width>104</width>
+      <height>28</height>
      </rect>
     </property>
     <property name="text">
@@ -111,10 +111,10 @@
    <widget class="QLabel" name="gameRule">
     <property name="geometry">
      <rect>
-      <x>250</x>
-      <y>550</y>
-      <width>208</width>
-      <height>74</height>
+      <x>60</x>
+      <y>560</y>
+      <width>158</width>
+      <height>58</height>
      </rect>
     </property>
     <property name="text">
@@ -163,6 +163,35 @@
     </property>
     <property name="text">
      <string/>
+    </property>
+    <property name="wordWrap">
+     <bool>true</bool>
+    </property>
+   </widget>
+   <widget class="QPushButton" name="start_another">
+    <property name="geometry">
+     <rect>
+      <x>490</x>
+      <y>510</y>
+      <width>161</width>
+      <height>31</height>
+     </rect>
+    </property>
+    <property name="text">
+     <string>New Round</string>
+    </property>
+   </widget>
+   <widget class="QPushButton" name="quit_game">
+    <property name="geometry">
+     <rect>
+      <x>492</x>
+      <y>565</y>
+      <width>161</width>
+      <height>31</height>
+     </rect>
+    </property>
+    <property name="text">
+     <string>Quit Game</string>
     </property>
    </widget>
   </widget>
