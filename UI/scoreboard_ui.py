@@ -26,6 +26,8 @@ class GameUI(QObject):
         self.rounds_to_win = rounds
         self.gameRule = rule 
         self.playAgainButton = self.gameOngoing.start_another
+        self.quit = self.gameOngoing.quit_game
+        self.quit.show()
         self.playAgainButton.hide()
         self.timer.timeout.connect(self.display_video_stream)
         self.timer.start(30)
