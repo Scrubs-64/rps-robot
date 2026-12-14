@@ -17,8 +17,8 @@ class RoArmController:
     PUMP_JOINT = 4        # wrist pitch joint
     PUMP_DELTA_DEG = 15   # how far it moves away from ready pose
     PUMPS = 3
-    SPEED = 40
-    ACC = 10
+    SPEED = 50
+    ACC = 30
 
     GRIPPER_JOINT = 6
     ROLL_JOINT = 5
@@ -170,10 +170,11 @@ class RoArmController:
 
 # ---------- create the object exactly as specified ----------
 
-arm = RoArmController(config.ARM_HOST, config.ARM_USE_SERIAL, config.SERIAL_PORT)
 
 
 if __name__ == "__main__":
+    arm = RoArmController(config.ARM_HOST, config.ARM_USE_SERIAL, config.SERIAL_PORT)
+
     arm.ready()
     arm.pump()
     arm.show("scissors")

@@ -44,6 +44,8 @@ class RoArmController:
         self.timeout = timeout
         self._ser = None
         self._http = None
+        self._connected = True
+        self._handling_loss = False   # stops stop() from looping back into the loss handler
 
         if self.use_serial:
             if serial is None:
@@ -63,19 +65,50 @@ class RoArmController:
 
     # ---------- transport ----------
 
-    def send(self, command, wait_reply=False):
-        """Send one JSON command. Only waits for the arm's answer if wait_reply=True."""
-        if self.use_serial:
-            if not wait_reply:
-                self._ser.reset_input_buffer()          # drop feedback we are not reading
-            self._ser.write((json.dumps(command, separators=(",", ":")) + "\n").encode("utf-8"))
-            self._ser.flush()
-            if wait_reply:
-                return self._ser.readline().decode("utf-8", errors="ignore")
-            return None
+    def send(self, command, wait_reply=False, timeout=None):
+        """Send one JSON command. Only waits for the arm's answer if wait_reply=True.
 
-        url = f"http://{self.host}/js?json={json.dumps(command)}"
-        return self._http.get(url, timeout=self.timeout).text
+        Raises if the command did NOT go through."""
+        if not self._connected and not self._handling_loss:
+            if not self.recover():
+                raise ConnectionError("arm connection is lost and recovery failed")
+
+        try:
+            if self.use_serial:
+                if not wait_reply:
+                    self._ser.reset_input_buffer()          # drop feedback we are not reading
+                self._ser.write((json.dumps(command, separators=(",", ":")) + "\n").encode("utf-8"))
+                self._ser.flush()
+                if wait_reply:
+                    return self._ser.readline().decode("utf-8", errors="ignore")
+                return None
+
+            url = f"http://{self.host}/js?json={json.dumps(command)}"
+            return self._http.get(url, timeout=timeout or self.timeout).text
+        except Exception as e:
+            self._handle_connection_loss(e)
+            raise   # tell the caller the command did NOT go through
+
+    def _handle_connection_loss(self, error):
+        """Report the error and try an emergency stop."""
+        if self._handling_loss:       # already inside a loss handler (stop() failed too)
+            return
+        self._handling_loss = True
+        print(f"ERROR: connection to arm lost ({error})")
+        try:
+            self.stop()   # best effort; harmless if the link is truly dead
+        except Exception:
+            pass
+        finally:
+            self._connected = False
+            self._handling_loss = False
+
+    def recover(self):
+        """Call after the connection is back: go to the known safe state."""
+        print("Recovering: moving to ready pose...")
+        self._connected = True        # let ready() send; it flips back to False if it fails
+        self._connected = self.ready()
+        return self._connected
 
     def close(self):
         """Release the serial port / HTTP session."""
@@ -94,8 +127,9 @@ class RoArmController:
     # ---------- motions ----------
 
     def ready(self):
-        """Send the arm back to its initial position."""
+        """Send the arm back to its initial position (also locks the motors again after stop())."""
         try:
+            self.send({"T": 210, "cmd": 1})   # torque on (no effect if already on)
             self.send({"T": 100})
             time.sleep(1)
             return True
@@ -133,7 +167,14 @@ class RoArmController:
         return True
 
     def stop(self):
-        return self.ready()
+        """EMERGENCY STOP: release motor torque so all motion stops immediately."""
+        try:
+            self.send({"T": 210, "cmd": 0}, timeout=1.0)   # 210 = lock/unlock motors; cmd=0 = torque off (VERIFY value)
+            print("STOP: motor torque released.")
+            return True
+        except Exception as e:
+            print(f"STOP FAILED (connection lost?): {e}")
+            return False
 
 
 if __name__ == "__main__":
@@ -147,5 +188,5 @@ if __name__ == "__main__":
     arm.pump()
     arm.show("scissors")
     time.sleep(1)
-    arm.stop()
+    arm.ready()
     arm.close()
