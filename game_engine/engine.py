@@ -1,6 +1,5 @@
 import time
 import config
-from common.moves import get_rules
 from game_engine.rules import decide_winner
 from game_engine.states import GameState
 
@@ -28,8 +27,7 @@ class GameEngine:
         self.picker = picker
         self.scoreboard = scoreboard
         self.logger = logger
-        self.mode = mode                      # "Normal" or "Advanced"
-        self.rules = get_rules(mode)          # which moves exist and who beats whom
+        self.mode = mode
 
         self.state = S.IDLE
         self.history = []             #player's moves, oldest first
@@ -71,7 +69,6 @@ class GameEngine:
         return {
             "state": self.state.name,
             "round": self.round_number,
-            "mode": self.mode,
             "player_score": self.scoreboard.player_score,
             "arm_score": self.scoreboard.arm_score,
             "draws": self.scoreboard.draws,
@@ -106,7 +103,7 @@ class GameEngine:
 
         #1. COMMIT:the arm decides BEFORE the camera is ever read
         self._set_state(S.COMMIT)
-        self._committed_move = self.picker.choose_move(list(self.history), self.rules)
+        self._committed_move = self.picker.choose_move(self.history)
         commit_time = time.time()
 
         if hasattr(self.vision, "wait_for_pumps"):
@@ -140,16 +137,16 @@ class GameEngine:
             capture_time = time.time()
             self._set_state(S.REVEAL)
             self.arm.show(self._committed_move)
+            arm_move = self._detect_actual_arm_move()
             player_move = self.vision.gesture_after(throw_time, config.CAPTURE_WINDOW_S)
-            if player_move not in self.rules:       # unreadable, or not a move of this mode
-                player_move = None
             latency = time.monotonic() - throw_time
 
-            if player_move is None:
-                # The arm's move is already visible, so it can't be replayed: void the round
-                self._void_round("Couldn't read your hand, round cancelled")
+            if player_move is None or arm_move is None:
+                # The move is already visible; do not score an unreadable gesture.
+                reason = "Couldn't read your hand, round cancelled" if player_move is None else "Couldn't identify the arm's measured pose; round cancelled"
+                self._void_round(reason)
                 return
-            self._finish_round(player_move, commit_time, capture_time, latency)
+            self._finish_round(player_move, arm_move, commit_time, capture_time, latency)
             return
 
         self._void_round("No countdown detected, round cancelled")
@@ -165,9 +162,8 @@ class GameEngine:
             countdown_end = time.time()
             self._set_state(S.CAPTURE)
             capture_time = time.time()
-            gesture = self.vision.read_gesture()
-            if gesture in self.rules:       # None, or a move that is not part of this mode,
-                player_move = gesture       # counts as "nothing seen" and the countdown repeats
+            player_move = self.vision.read_gesture()
+            if player_move is not None:
                 break
 
         if player_move is None:
@@ -176,8 +172,12 @@ class GameEngine:
 
         self._set_state(S.REVEAL)
         self.arm.show(self._committed_move)
+        arm_move = self._detect_actual_arm_move()
         latency = time.time() - countdown_end
-        self._finish_round(player_move, commit_time, capture_time, latency)
+        if arm_move is None:
+            self._void_round("Couldn't identify the arm's measured pose; round cancelled")
+            return
+        self._finish_round(player_move, arm_move, commit_time, capture_time, latency)
 
     def _void_round(self, message):
         """Nothing is scored; the next round gets a fresh commit."""
@@ -187,19 +187,31 @@ class GameEngine:
         self.arm.ready()
         self._set_state(S.READY)
 
-    def _finish_round(self, player_move, commit_time, capture_time, latency):
-        self.last_arm_move = self._committed_move   # now it may be shown
+    def _detect_actual_arm_move(self):
+        """Use measured encoder feedback when the hardware supports it.
+
+        Mock/legacy arm implementations fall back to their reported command so
+        the existing mock game remains usable; real RoArmController implements
+        detect_displayed_move() and never uses that fallback.
+        """
+        detector = getattr(self.arm, "detect_displayed_move", None)
+        if callable(detector):
+            return detector()
+        return self._committed_move
+
+    def _finish_round(self, player_move, arm_move, commit_time, capture_time, latency):
+        self.last_arm_move = arm_move   # measured move, not the intended command
 
         #5. RESULT
         self._set_state(S.RESULT)
-        result = decide_winner(player_move, self._committed_move, self.rules)
+        result = decide_winner(player_move, arm_move)
         self.scoreboard.record(result)
         self.history.append(player_move)
         self.last_player_move = player_move
         self.last_result = result
         if self.logger:
             self.logger.log_round(self.round_number, type(self.picker).__name__,
-                                  player_move, self._committed_move, result,
+                                  player_move, arm_move, result,
                                   commit_time, capture_time, latency)
         self._committed_move = None
 

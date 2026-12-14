@@ -1,4 +1,5 @@
 import json
+import math
 import time
 
 try:
@@ -90,6 +91,65 @@ class RoArmController:
     def _pose(self, pose):
         for joint, angle in pose.items():
             self._move(joint, angle)
+
+    # ---------- encoder feedback ----------
+
+    def read_joint_angles(self, timeout=2.0):
+        """Read measured RoArm-M3 joint positions (degrees) using T=105.
+
+        The firmware replies with T=1051 and radian fields b/s/e/t/r/g.
+        This reads feedback from the hardware; it does not reuse commanded angles.
+        """
+        if self.use_serial:
+            self._ser.reset_input_buffer()
+            self._ser.write(b'{"T":105}\n')
+            self._ser.flush()
+            deadline = time.monotonic() + timeout
+            while time.monotonic() < deadline:
+                raw = self._ser.readline().decode("utf-8", errors="ignore").strip()
+                if not raw:
+                    continue
+                try:
+                    data = json.loads(raw)
+                except json.JSONDecodeError:
+                    continue
+                if data.get("T") == 1051:
+                    keys = {1: "b", 2: "s", 3: "e", 4: "t", 5: "r", 6: "g"}
+                    missing = [key for key in keys.values() if key not in data]
+                    if missing:
+                        raise RuntimeError(f"Incomplete RoArm feedback; missing {missing}")
+                    return {joint: math.degrees(float(data[key])) for joint, key in keys.items()}
+            raise TimeoutError("No RoArm-M3 encoder feedback received for T=105")
+
+        # Wi-Fi firmware returns the feedback JSON in the HTTP response.
+        raw = self.send({"T": 105}, wait_reply=True)
+        try:
+            data = json.loads(raw)
+        except (TypeError, json.JSONDecodeError) as exc:
+            raise RuntimeError(f"Invalid RoArm feedback response: {raw!r}") from exc
+        if data.get("T") != 1051:
+            raise RuntimeError(f"Unexpected RoArm feedback response: {data!r}")
+        keys = {1: "b", 2: "s", 3: "e", 4: "t", 5: "r", 6: "g"}
+        missing = [key for key in keys.values() if key not in data]
+        if missing:
+            raise RuntimeError(f"Incomplete RoArm feedback; missing {missing}")
+        return {joint: math.degrees(float(data[key])) for joint, key in keys.items()}
+
+    def detect_displayed_move(self, tolerance_deg=12.0):
+        """Identify the displayed move from measured gripper encoder angle.
+
+        GRIPPER_ANGLES must be calibrated for this specific M3. If feedback is
+        not close enough to one configured pose, fail closed and return None.
+        """
+        measured = self.read_joint_angles()
+        gripper = measured[self.GRIPPER_JOINT]
+        move, target = min(
+            self.GRIPPER_ANGLES.items(),
+            key=lambda item: abs(item[1] - gripper),
+        )
+        error = abs(target - gripper)
+        print(f"[arm feedback] gripper={gripper:.1f} deg; nearest={move} ({error:.1f} deg error)")
+        return move if error <= tolerance_deg else None
 
     # ---------- motions ----------
 
