@@ -20,6 +20,7 @@ import threading
 import time
 from collections import Counter, deque
 from pathlib import Path
+import winsound
 
 if __package__ in (None, ""):          # run directly: make the project root importable
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -225,7 +226,12 @@ class HandTracker:
                 return None
             if kind == "down":
                 downs += 1
-
+                print(f"Pump {downs}: ding", flush=True)
+                sound_path = Path(__file__).with_name("bell.wav")
+                winsound.PlaySound(
+                    str(sound_path),
+                    winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT,
+                )
                 if on_down:
                     on_down(downs)
                 if downs >= pumps:

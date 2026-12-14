@@ -146,6 +146,7 @@ def main():
         )
         match_worker = MatchWorker(engine, board)
         game_ui.playAgainButton.hide()
+        game_ui.quit.show()
         match_worker.progress.connect(game_ui.set_game_text)
         match_worker.score_changed.connect(game_ui.set_scores)
         match_worker.finished.connect(game_ui.playAgainButton.show)
@@ -155,6 +156,7 @@ def main():
         nonlocal game_ui
 
         game_ui = GameUI(rounds_to_win, mode, vision)
+        game_ui.quit.clicked.connect(app.quit)
         game_ui.playAgainButton.clicked.connect(
             lambda checked=False: start_match(rounds_to_win, mode)
         )

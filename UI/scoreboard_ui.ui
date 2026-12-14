@@ -181,6 +181,19 @@
      <string>New Round</string>
     </property>
    </widget>
+   <widget class="QPushButton" name="quit_game">
+    <property name="geometry">
+     <rect>
+      <x>492</x>
+      <y>565</y>
+      <width>161</width>
+      <height>31</height>
+     </rect>
+    </property>
+    <property name="text">
+     <string>Quit Game</string>
+    </property>
+   </widget>
   </widget>
   <widget class="QMenuBar" name="menubar">
    <property name="geometry">
