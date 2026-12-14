@@ -25,7 +25,8 @@ class GameUI(QObject):
         self.timer = QTimer()
         self.rounds_to_win = rounds
         self.gameRule = rule 
-        
+        self.playAgainButton = self.gameOngoing.start_another
+        self.playAgainButton.hide()
         self.timer.timeout.connect(self.display_video_stream)
         self.timer.start(30)
 
@@ -82,8 +83,7 @@ class StartScreen(QObject):
         self.startScreen = loader.load(str(self.ui_dir / "start.ui"))
         self.rounds_to_win = None
         self.gameRule = None
-        self.startScreen.confirmRules.clicked.connect(self.submit) 
-        self.startScreen.gameText
+        self.startScreen.confirmRules.clicked.connect(self.submit)   
         self.rule = ['BO10 Regular\nR.P.S.', 'BO3 Regular\nR.P.S.'] 
         # ^^ just a place holder, we can put in any other rules we come up with --Faye
 
@@ -112,10 +112,7 @@ class StartScreen(QObject):
 
         self.rounds_to_win = rounds_to_win
         self.gameRule = self.startScreen.gameRule.currentText()
-        self.game_ui = GameUI(self.rounds_to_win, self.gameRule, self.vision)
         self.settings_confirmed.emit(self.rounds_to_win, self.gameRule)
-        self.game_ui.show()
-        self.startScreen.close()
     
 
 if __name__ == "__main__":

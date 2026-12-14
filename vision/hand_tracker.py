@@ -20,7 +20,6 @@ import threading
 import time
 from collections import Counter, deque
 from pathlib import Path
-from playsound import playsound
 
 if __package__ in (None, ""):          # run directly: make the project root importable
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))

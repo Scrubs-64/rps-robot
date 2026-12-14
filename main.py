@@ -12,6 +12,7 @@ down and up with you, and on the third pump you both throw at the same moment.
 
 main.py is the ONLY place that knows which arm and which camera are used.
 """
+
 import argparse
 import config
 from game_engine import GameEngine, Scoreboard
@@ -24,7 +25,6 @@ RESULT_TEXT = {
     "arm": "The arm wins this round.",
     "draw": "It's a draw.",
 }
-
 
 def build_devices(mock, mock_arm=False):
     """Return (arm, vision). Imports are inside the function so that a missing
@@ -99,28 +99,13 @@ class MatchWorker(QThread):
         self.board = board
 
     def run(self):
-        play_match(self.engine, self.board, self.progress.emit, self.score_changed.emit,)
-
-    def run(self):
-        while not self.isInterruptionRequested():
-            self.score_changed.emit(0, 0)
-
-            completed = play_match(
-                self.engine,
-                self.board,
-                report=self.progress.emit,
-                report_score=self.score_changed.emit,
-            )
-            if not completed or self.isInterruptionRequested():
-                break
-
-            try:
-                answer = input("\nPlay another match? (y/n): ").strip().lower()
-            except EOFError:
-                break
-
-            if answer != "y":
-                break
+        self.score_changed.emit(0, 0)
+        play_match(
+            self.engine,
+            self.board,
+            report=self.progress.emit,
+            report_score=self.score_changed.emit,
+        )
 
 def main():
     parser = argparse.ArgumentParser(description="Rock Paper Scissors robot arm")
@@ -141,8 +126,9 @@ def main():
         print(f"Could not start the devices: {type(exc).__name__}: {exc}")
         print("Tip: run with --mock to play without the arm and camera.")
         return
-
+    
     match_worker = None
+    game_ui = None
 
     def start_match(rounds_to_win, mode):
         nonlocal match_worker
@@ -159,14 +145,28 @@ def main():
             mode = mode
         )
         match_worker = MatchWorker(engine, board)
-        match_worker.progress.connect(start_screen.game_ui.set_game_text)
-        match_worker.score_changed.connect(start_screen.game_ui.set_scores)
+        game_ui.playAgainButton.hide()
+        match_worker.progress.connect(game_ui.set_game_text)
+        match_worker.score_changed.connect(game_ui.set_scores)
+        match_worker.finished.connect(game_ui.playAgainButton.show)
         match_worker.start()
+
+    def open_game(rounds_to_win, mode):
+        nonlocal game_ui
+
+        game_ui = GameUI(rounds_to_win, mode, vision)
+        game_ui.playAgainButton.clicked.connect(
+            lambda checked=False: start_match(rounds_to_win, mode)
+        )
+
+        game_ui.show()
+        start_screen.startScreen.close()
+        start_match(rounds_to_win, mode)
 
     try:
         app = QApplication([])
         start_screen = StartScreen(vision)
-        start_screen.settings_confirmed.connect(start_match)
+        start_screen.settings_confirmed.connect(open_game)
         start_screen.show()
         app.exec()
     except KeyboardInterrupt:
